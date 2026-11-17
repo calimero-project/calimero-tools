@@ -56,6 +56,8 @@ public class DatapointImporter implements Runnable {
 	private boolean freeStyle;
 	private char[] projectPwd = {};
 
+	private final Runnable show;
+
 	/**
 	 * Entry point for running importer.
 	 * Command line options are treated case-sensitive. Available options are:
@@ -69,39 +71,50 @@ public class DatapointImporter implements Runnable {
 	 * @param args command line options for running this tool
 	 */
 	public static void main(final String... args) {
-		if (args.length == 0) {
-			showToolInfo();
-			return;
-		}
-		final var arg = args[0];
-		if ("-h".equals(arg) || "--help".equals(arg))
-			showUsage();
-		else if ("--version".equals(arg))
-			Main.showVersion();
-		else
+		try {
 			new DatapointImporter(args).run();
+		}
+		catch (final RuntimeException e) {
+			Main.exit(e);
+		}
 	}
 
 	public DatapointImporter(final String... args) {
-		int i = 0;
-		while (args[i].startsWith("--")) {
-			if ("--freestyle".equals(args[i])) {
+		String in = null, out = null;
+		Runnable r = args.length == 0 ? DatapointImporter::showToolInfo : null;
+
+		for (final var i = Main.PeekingIterator.of(args); i.hasNext(); ) {
+			final String arg = i.next();
+			if ("--freestyle".equals(arg))
 				freeStyle = true;
-				i++;
-			}
-			else if ("--pwd".equals(args[i])) {
-				projectPwd = args[i + 1].toCharArray();
-				i += 2;
-			}
+			else if ("--pwd".equals(arg))
+				projectPwd = i.next().toCharArray();
+			else if (Main.parseColorOption(arg, i))
+				;
+			else if ("--version".equals(arg))
+				r = Main::showVersion;
+			else if ("-h".equals(arg) || "--help".equals(arg))
+				r = DatapointImporter::showUsage;
+			else if (!arg.startsWith("-") && in == null)
+				in = arg;
+			else if (!arg.startsWith("-") && out == null)
+				out = arg;
 			else
-				Main.exit(new KNXIllegalArgumentException("unknown option '" + args[i] + "'"));
+				throw new KNXIllegalArgumentException("unknown option", arg);
 		}
-		input = args[i++];
-		output = args.length > i ? args[i] : null;
+		input = in;
+		output = out;
+		show = r;
+		if (show == null && input == null)
+			throw new KNXIllegalArgumentException("missing input file");
 	}
 
 	@Override
 	public void run() {
+		if (show != null) {
+			show.run();
+			return;
+		}
 		try {
 			final var datapoints = switch (fileExt(input).toLowerCase(Locale.ROOT)) {
 				case ".xml" -> importAddressesFromXml();
@@ -244,6 +257,9 @@ public class DatapointImporter implements Runnable {
 				Options:
 				  --pwd                      password for encrypted KNX projects
 				  --freestyle                use unformatted KNX address presentation in the output
+				  --color [<setting>]        colorize output, setting: none (disable all colors),
+				                             light (theme), dark (theme), auto (default, detect theme)
+				  --no-color                 equivalent to --color none
 				  -h --help                  show this help
 				  --version                  show version and exit"""
 				.formatted(name);
