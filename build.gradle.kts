@@ -203,9 +203,8 @@ graalvmNative {
 			buildArgs.addAll(
 				"--module-path", modulePathJars.joinToString(File.pathSeparator),
 				"--module", "io.calimero.tools/io.calimero.tools.Main",
-//				"--future-defaults=all",
+				"--future-defaults=all",
 				"--initialize-at-build-time",
-				"--no-fallback",
 				"-march=native",
 				"-Os",
 				"--exact-reachability-metadata",
