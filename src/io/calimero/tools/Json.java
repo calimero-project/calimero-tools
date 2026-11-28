@@ -126,7 +126,6 @@ interface Json {
 			sb.append(switch (c) {
 				case '"' -> "\\\"";
 				case '\\' -> "\\\\";
-				case '/' -> "\\/";
 				case '\b' -> "\\b";
 				case '\f' -> "\\f";
 				case '\n' -> "\\n";
