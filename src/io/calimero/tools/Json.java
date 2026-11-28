@@ -43,6 +43,7 @@ import java.util.Collection;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 
 import io.calimero.KnxRuntimeException;
@@ -89,24 +90,33 @@ interface Json {
 	}
 
 	private static void addKeyValue(final String key, final Object value, final StringBuilder sb, final int indent) {
+		Object v = value;
+		if (value instanceof Optional<?> opt) {
+			if (opt.isEmpty())
+				return;
+			v = opt.get();
+		}
+
 		if (!key.isEmpty())
 			sb.append("\"").append(key).append("\": ");
-		if (value == null)
+		if (v == null)
 			sb.append("null");
-		else if (value instanceof final Json json)
+		else if (v instanceof final Json json)
 			json.toJson(sb, indent);
-		else if (value instanceof Number || value instanceof Boolean)
-			sb.append(value);
-		else if (value instanceof final Collection<?> c)
+		else if (v instanceof Number || v instanceof Boolean)
+			sb.append(v);
+		else if (v instanceof Class<?> clazz)
+			sb.append("\"").append(clazz.getSimpleName()).append("\"");
+		else if (v instanceof final Collection<?> c)
 			toJsonArray(c, "", "", __ -> "", Function.identity(), sb, indent);
-		else if (value instanceof final Object[] oa)
+		else if (v instanceof final Object[] oa)
 			toJsonArray(List.of(oa), "", "", __ -> "", Function.identity(), sb, indent);
-		else if (value instanceof final Map<?, ?> m)
+		else if (v instanceof final Map<?, ?> m)
 			toJsonArray(m.entrySet(), "{ ", " }", e -> e.getKey().toString(), Map.Entry::getValue, sb, indent);
-		else if (value instanceof final byte[] ba)
+		else if (v instanceof final byte[] ba)
 			sb.append("\"").append(HexFormat.of().formatHex(ba)).append("\"");
 		else
-			sb.append("\"").append(escape(value.toString())).append("\"");
+			sb.append("\"").append(escape(v.toString())).append("\"");
 	}
 
 	private static String escape(final String value) {
